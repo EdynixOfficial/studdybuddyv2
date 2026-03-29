@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required, format: email)
+    //   - displayName: string (optional)
+    //   - board: string (optional, enum: ["ICSE", "CBSE"])
+    //   - class: string (optional, enum: ["6", "7", "8", "9", "10", "11", "12"])
+    //   - studyHours: number (optional, range: 1-24)
+    //   - wakeTime: string (optional, format: HH:MM)
+    //   - sleepTime: string (optional, format: HH:MM)
+    //   - busyDays: list (optional, items: string)
+    //   - busyTimes: list (optional, items: map)
+    //   - examFrequency: string (optional, enum: ["daily", "weekly"])
+    //   - onboarded: bool (optional)
+    //
+    // Collection: schedules
+    // Document ID: {scheduleId}
+    // Fields:
+    //   - uid: string (required)
+    //   - date: string (required, format: YYYY-MM-DD)
+    //   - tasks: list (required, items: map)
+    //
+    // Collection: exams
+    // Document ID: {examId}
+    // Fields:
+    //   - uid: string (required)
+    //   - subject: string (required)
+    //   - chapter: string (required)
+    //   - score: number (required)
+    //   - date: string (required, format: YYYY-MM-DD)
+    //   - questions: list (required, items: map)
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             isValidEmail(data.email) &&
+             (!('board' in data) || data.board in ['ICSE', 'CBSE']) &&
+             (!('class' in data) || data.class in ['6', '7', '8', '9', '10', '11', '12']) &&
+             (!('studyHours' in data) || (data.studyHours is number && data.studyHours >= 1 && data.studyHours <= 24)) &&
+             (!('examFrequency' in data) || data.examFrequency in ['daily', 'weekly']);
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll(['uid', 'date', 'tasks']) &&
+             data.uid == request.auth.uid &&
+             data.date is string &&
+             data.tasks is list;
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['uid', 'subject', 'chapter', 'score', 'date', 'questions']) &&
+             data.uid == request.auth.uid &&
+             data.subject is string &&
+             data.chapter is string &&
+             data.score is number &&
+             data.date is string &&
+             data.questions is list;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    match /users/{userId} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && (
+        // Allow parent to list their children
+        (request.query.filters.parentUid == request.auth.uid) ||
+        // Allow finding a user by email (limit 1)
+        (request.query.filters.email != null && request.query.limit <= 1)
+      );
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.uid == request.auth.uid;
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.uid == resource.data.uid) ||
+                    (isAuthenticated() && resource.data.parentUid == request.auth.uid && 
+                     request.resource.data.diff(resource.data).affectedKeys().hasOnly(['testTriggered']));
+    }
+
+    match /schedules/{scheduleId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if isAuthenticated() && isValidSchedule(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner() && isValidSchedule(request.resource.data);
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /exams/{examId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if isAuthenticated() && isValidExam(request.resource.data);
+      allow update: if isAuthenticated() && isDocOwner() && isValidExam(request.resource.data);
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+  }
+}

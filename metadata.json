@@ -1,0 +1,5 @@
+{
+  "name": "StuddyBuddy",
+  "description": "An all-in-one student productivity, study planning, and performance tracking platform powered by AI.",
+  "requestFramePermissions": ["camera", "microphone"]
+}

@@ -1,0 +1,54 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "board": { "type": "string", "enum": ["ICSE", "CBSE"] },
+        "class": { "type": "string", "enum": ["6", "7", "8", "9", "10", "11", "12"] },
+        "studyHours": { "type": "number" },
+        "wakeTime": { "type": "string" },
+        "sleepTime": { "type": "string" },
+        "busyDays": { "type": "array", "items": { "type": "string" } },
+        "busyTimes": { "type": "array", "items": { "type": "object", "properties": { "start": { "type": "string" }, "end": { "type": "string" } } } },
+        "examFrequency": { "type": "string", "enum": ["daily", "weekly"] },
+        "onboarded": { "type": "boolean" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "Daily study schedule",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "date": { "type": "string" },
+        "tasks": { "type": "array", "items": { "type": "object", "properties": { "time": { "type": "string" }, "subject": { "type": "string" }, "task": { "type": "string" }, "completed": { "type": "boolean" } } } }
+      },
+      "required": ["uid", "date"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Exam results and questions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "subject": { "type": "string" },
+        "chapter": { "type": "string" },
+        "score": { "type": "number" },
+        "date": { "type": "string" },
+        "questions": { "type": "array", "items": { "type": "object", "properties": { "question": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "answer": { "type": "string" }, "userAnswer": { "type": "string" } } } }
+      },
+      "required": ["uid", "subject", "chapter"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "User profiles" },
+    "/schedules/{scheduleId}": { "schema": "Schedule", "description": "User schedules" },
+    "/exams/{examId}": { "schema": "Exam", "description": "User exams" }
+  }
+}
